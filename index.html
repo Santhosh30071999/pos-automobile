@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JAYAM & CO POS — Billing System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="loginScreen" style="position:fixed;inset:0;background:#0B1520;display:flex;justify-content:center;align-items:center;z-index:9999;"><div style="background:#111E2B;padding:30px;border-radius:15px;width:320px;text-align:center;"><h2 style="color:#fff;">Admin Login</h2><input id="adminId" type="text" placeholder="Admin ID" style="width:100%;padding:10px;margin:10px 0;"><input id="adminPass" type="password" placeholder="Password" style="width:100%;padding:10px;margin:10px 0;"><button onclick="login()" style="width:100%;padding:12px;background:#FF6B2B;color:white;border:none;border-radius:8px;">Login</button><p id="loginError" style="color:red;margin-top:10px;"></p></div></div><div class="pos-wrapper" id="posWrapper" style="display:none;">
+
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">🔧</div>
+      <div>
+        <div class="brand-name"> JAYAM & CO </div>
+        <div class="brand-sub">Automobile Billing</div>
+      </div>
+    </div>
+    <div class="topbar-center">
+      <button class="tab-btn active" id="tabProducts" onclick="switchTab('products')">🛒 Products</button>
+      <button class="tab-btn" id="tabStock"    onclick="switchTab('stock')">📦 Stock</button>
+      <button class="tab-btn" id="tabReports"  onclick="switchTab('reports')">📊 Reports</button>
+    </div>
+    <div class="topbar-right">
+      <span class="clock" id="clock">--:--:--</span>
+      <span class="shift-badge">● OPEN</span>
+      <button class="tab-btn" onclick="openAddModal()">＋ Add Product</button>
+    </div>
+  </header>
+
+  <!-- LEFT PANEL -->
+  <main class="left-panel">
+
+    <div class="panel-header" id="panelHeader">
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input class="search-input" type="text" id="searchInput"
+          placeholder="Search parts by name or SKU…" oninput="renderProducts()">
+      </div>
+      <div class="filter-row" id="filterRow">
+        <button class="filter-chip active" data-cat="all" onclick="setFilter(this)">All Parts</button>
+        <button class="filter-chip" data-cat="Engine"       onclick="setFilter(this)">Engine</button>
+        <button class="filter-chip" data-cat="Brakes"       onclick="setFilter(this)">Brakes</button>
+        <button class="filter-chip" data-cat="Electrical"   onclick="setFilter(this)">Electrical</button>
+        <button class="filter-chip" data-cat="Tyres"        onclick="setFilter(this)">Tyres</button>
+        <button class="filter-chip" data-cat="Filters"      onclick="setFilter(this)">Filters</button>
+        <button class="filter-chip" data-cat="Lighting"     onclick="setFilter(this)">Lighting</button>
+        <button class="filter-chip" data-cat="Accessories"  onclick="setFilter(this)">Accessories</button>
+      </div>
+    </div>
+
+    <div class="products-area" id="productsArea">
+      <div class="product-grid" id="prodGrid"></div>
+    </div>
+
+    <div class="stock-view-area" id="stockArea"></div>
+    <div class="stock-view-area" id="reportsArea"></div>
+
+  </main>
+
+  <!-- RIGHT PANEL -->
+  <aside class="right-panel">
+
+    <div class="bill-header">
+      <div class="bill-title">
+        🧾 Current Bill
+        <span class="bill-count" id="cartCount">0</span>
+      </div>
+      <button class="clear-btn" onclick="clearCart()">✕ Clear</button>
+    </div>
+
+    <div class="customer-section">
+      <input class="cust-input" type="text"   id="custName"  placeholder="Customer name">
+      <input class="cust-input" type="text"   id="custPhone" placeholder="Phone" style="max-width:112px">
+    </div>
+
+    <div class="cart-list" id="cartList">
+      <div class="cart-empty" id="cartEmpty">
+        <div class="cart-empty-icon">🛒</div>
+        <p>No parts added yet.<br>Tap a product card to start billing.</p>
+      </div>
+    </div>
+
+    <!-- Summary -->
+    <div class="bill-summary" id="billSummary" style="display:none">
+      <div class="summary-row">
+        <span>Subtotal</span>
+        <span class="summary-val" id="sumSubtotal">₹0.00</span>
+      </div>
+      <div class="discount-ctrl">
+        <label>Discount</label>
+        <input type="number" class="disc-input" id="discAmt" value="0" min="0" oninput="recalc()">
+        <select class="disc-type" id="discType" onchange="recalc()">
+          <option value="pct">%</option>
+          <option value="flat">₹</option>
+        </select>
+      </div>
+      <div class="summary-row">
+        <span>Discount</span>
+        <span class="summary-val" id="sumDiscount">-₹0.00</span>
+      </div>
+      <div class="summary-row">
+        <span>GST (18%)</span>
+        <span class="summary-val" id="sumTax">₹0.00</span>
+      </div>
+      <div class="summary-row total">
+        <span>Total</span>
+        <span id="sumTotal">₹0.00</span>
+      </div>
+    </div>
+
+    <!-- Payment -->
+    <div class="payment-section" id="paymentSection" style="display:none">
+      <div class="payment-label">Payment Method</div>
+      <div class="payment-methods" id="payMethods">
+        <div class="pay-slider" id="paySlider"></div>
+        <button class="pay-method active" data-method="cash" onclick="selectPayment(this)">
+          <span class="pay-icon">💵</span>
+          <span class="pay-name">CASH</span>
+        </button>
+        <button class="pay-method" data-method="upi" onclick="selectPayment(this)">
+          <span class="pay-icon">📱</span>
+          <span class="pay-name">UPI</span>
+        </button>
+        <button class="pay-method" data-method="card" onclick="selectPayment(this)">
+          <span class="pay-icon">💳</span>
+          <span class="pay-name">CARD</span>
+        </button>
+      </div>
+
+      <!-- Cash Detail -->
+      <div class="pay-detail visible" id="detail-cash">
+        <div class="pay-detail-label">Cash Tendered</div>
+        <div class="cash-tendered">
+          <span style="color:var(--muted);font-size:15px">₹</span>
+          <input type="number" id="cashTendered" placeholder="0.00"
+            oninput="calcChange()" style="flex:1;padding:8px 10px;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r-sm);color:var(--platinum);font-family:var(--font-mono);font-size:15px;font-weight:700;outline:none;">
+        </div>
+        <div class="change-display" id="changeDisplay" style="display:none">
+          <span class="change-label">💰 Change to Return</span>
+          <span class="change-amt" id="changeAmt">₹0.00</span>
+        </div>
+      </div>
+
+      <!-- UPI Detail -->
+      <div class="pay-detail" id="detail-upi">
+        <div class="pay-detail-label">UPI Reference / App</div>
+        <div class="upi-id-row">
+          <input class="upi-input" type="text" id="upiRef" placeholder="UPI Transaction ID or Ref No.">
+          <div class="upi-apps">
+            <button class="upi-app-btn" onclick="selUpiApp(this)">GPay</button>
+            <button class="upi-app-btn" onclick="selUpiApp(this)">PhonePe</button>
+            <button class="upi-app-btn" onclick="selUpiApp(this)">Paytm</button>
+            <button class="upi-app-btn" onclick="selUpiApp(this)">BHIM</button>
+            <button class="upi-app-btn" onclick="selUpiApp(this)">Other</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card Detail -->
+      <div class="pay-detail" id="detail-card">
+        <div class="pay-detail-label">Card Details</div>
+        <div class="card-row">
+          <div class="card-types">
+            <button class="card-type-btn sel" onclick="selCardType(this)">💳 Debit</button>
+            <button class="card-type-btn" onclick="selCardType(this)">🏦 Credit</button>
+            <button class="card-type-btn" onclick="selCardType(this)">📱 Tap&Pay</button>
+          </div>
+          <input class="card-input" type="text" id="cardLast4" maxlength="4"
+            placeholder="Last 4 digits" style="letter-spacing:0.3em;text-align:center">
+          <input class="card-input" type="text" id="cardApproval"
+            placeholder="Approval code (optional)">
+        </div>
+      </div>
+    </div>
+
+    <button class="checkout-btn" id="checkoutBtn" onclick="checkout()" disabled>
+      🧾 Complete Billing
+    </button>
+
+  </aside>
+</div>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- ADD PRODUCT MODAL -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span class="modal-title" id="addModalTitle">Add Auto Part</span>
+      <button class="modal-close" onclick="closeModal('addModal')">×</button>
+    </div>
+    <div class="form-row">
+      <label>Part Name</label>
+      <input class="form-input" id="mpName" placeholder="e.g. Bosch Spark Plug NGK BKR6E">
+    </div>
+    <div class="form-grid-2">
+      <div class="form-row">
+        <label>Price (₹)</label>
+        <input class="form-input" id="mpPrice" type="number" placeholder="0.00">
+      </div>
+      <div class="form-row">
+        <label>Stock Qty</label>
+        <input class="form-input" id="mpStock" type="number" placeholder="0">
+      </div>
+    </div>
+    <div class="form-grid-2">
+      <div class="form-row">
+        <label>Unit</label>
+        <select class="form-select" id="mpUnit">
+          <option>piece</option><option>set</option><option>litre</option>
+          <option>ml</option><option>pair</option><option>pack</option><option>kit</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>Category</label>
+        <select class="form-select" id="mpCat">
+          <option>Engine</option><option>Brakes</option><option>Electrical</option>
+          <option>Tyres</option><option>Filters</option><option>Lighting</option><option>Accessories</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-grid-2">
+      <div class="form-row">
+        <label>SKU / Part No.</label>
+        <input class="form-input" id="mpSku" placeholder="AUTO-0001">
+      </div>
+      <div class="form-row">
+        <label>Icon (emoji)</label>
+        <input class="form-input" id="mpIcon" placeholder="🔧" maxlength="2">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeModal('addModal')">Cancel</button>
+      <button class="btn-orange" onclick="saveProduct()">Save Part</button>
+    </div>
+  </div>
+</div>
+
+<!-- RECEIPT MODAL -->
+<div class="modal-overlay" id="receiptModal">
+  <div class="modal-box receipt-box">
+    <div class="modal-header">
+      <span class="modal-title">Bill Receipt</span>
+      <button class="modal-close" onclick="closeModal('receiptModal')">×</button>
+    </div>
+    <div id="receiptContent"></div>
+    <div class="receipt-actions">
+      <button class="btn-ghost" onclick="closeModal('receiptModal')">Close</button>
+      <button class="btn-ghost" onclick="printBill()">🖨️ Print</button>
+      <button class="btn-orange" onclick="downloadCSV()">⬇ CSV</button>
+    </div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+</html>
